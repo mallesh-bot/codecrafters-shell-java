@@ -22,6 +22,11 @@ public class Main {
                 break;
             }
 
+            if (command.equals("echo")) {
+                System.out.println(input.length() > 4 ? input.substring(5) : "");
+                continue;
+            }
+
             System.out.println(command + ": command not found");
         }
     }

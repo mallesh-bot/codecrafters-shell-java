@@ -49,7 +49,8 @@ public class Main {
         doneJobs.sort((j1, j2) -> Integer.compare(j1.id, j2.id));
         for (Job job : doneJobs) {
             String marker = getMarker(job);
-            System.out.println("[" + job.id + "]" + marker + "  Done                    " + job.commandLine);
+            String doneCmd = job.commandLine.endsWith(" &") ? job.commandLine.substring(0, job.commandLine.length() - 2) : job.commandLine;
+            System.out.println("[" + job.id + "]" + marker + "  Done                 " + doneCmd);
         }
         activeJobs.removeAll(doneJobs);
     }
@@ -143,12 +144,18 @@ public class Main {
                 if (command.equals("jobs")) {
                     List<Job> sortedJobs = new ArrayList<>(activeJobs);
                     sortedJobs.sort((j1, j2) -> Integer.compare(j1.id, j2.id));
+                    List<Job> doneJobs = new ArrayList<>();
                     for (Job job : sortedJobs) {
+                        String marker = getMarker(job);
                         if (job.process.isAlive()) {
-                            String marker = getMarker(job);
                             System.out.println("[" + job.id + "]" + marker + "  Running                 " + job.commandLine);
+                        } else {
+                            String doneCmd = job.commandLine.endsWith(" &") ? job.commandLine.substring(0, job.commandLine.length() - 2) : job.commandLine;
+                            System.out.println("[" + job.id + "]" + marker + "  Done                 " + doneCmd);
+                            doneJobs.add(job);
                         }
                     }
+                    activeJobs.removeAll(doneJobs);
                     continue;
                 }
 

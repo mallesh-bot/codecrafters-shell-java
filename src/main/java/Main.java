@@ -16,6 +16,20 @@ public class Main {
         }
     }
 
+    static class Job {
+        int id;
+        Process process;
+        String commandLine;
+        Job(int id, Process process, String commandLine) {
+            this.id = id;
+            this.process = process;
+            this.commandLine = commandLine;
+        }
+    }
+
+    private static List<Job> activeJobs = new ArrayList<>();
+    private static int nextJobId = 1;
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
@@ -32,6 +46,16 @@ public class Main {
             }
 
             List<Token> tokens = tokenize(input);
+            if (tokens.isEmpty()) {
+                continue;
+            }
+
+            boolean isBackground = false;
+            if (!tokens.get(tokens.size() - 1).quoted && tokens.get(tokens.size() - 1).value.equals("&")) {
+                isBackground = true;
+                tokens.remove(tokens.size() - 1);
+            }
+
             if (tokens.isEmpty()) {
                 continue;
             }
@@ -129,7 +153,13 @@ public class Main {
                     continue;
                 }
 
-                runExternalProgram(executable, commandTokens, stdoutFile, appendStdout, stderrFile, appendStderr);
+                Process process = runExternalProgram(executable, commandTokens, stdoutFile, appendStdout, stderrFile, appendStderr, isBackground);
+                
+                if (isBackground) {
+                    int jobId = nextJobId++;
+                    activeJobs.add(new Job(jobId, process, String.join(" ", commandTokens)));
+                    System.out.println("[" + jobId + "] " + process.pid());
+                }
 
             } finally {
                 if (out != originalOut) {
@@ -213,6 +243,13 @@ public class Main {
             } else if (c == '"') {
                 inDoubleQuote = true;
                 quoted = true;
+            } else if (c == '&' && !inSingleQuote && !inDoubleQuote && !escape) {
+                if (current.length() > 0) {
+                    tokens.add(new Token(current.toString(), quoted));
+                    current.setLength(0);
+                    quoted = false;
+                }
+                tokens.add(new Token("&", false));
             } else if (c == '>' && !inSingleQuote && !inDoubleQuote && !escape) {
                 if (current.length() > 0) {
                     String curStr = current.toString();
@@ -250,9 +287,10 @@ public class Main {
         return tokens;
     }
 
-    private static void runExternalProgram(String executable, List<String> tokens,
+    private static Process runExternalProgram(String executable, List<String> tokens,
                                            String stdoutFile, boolean appendStdout,
-                                           String stderrFile, boolean appendStderr) throws Exception {
+                                           String stderrFile, boolean appendStderr,
+                                           boolean isBackground) throws Exception {
         StringBuilder script = new StringBuilder("exec -a ");
         script.append(shellQuote(tokens.get(0))).append(" ").append(shellQuote(executable));
         for (int i = 1; i < tokens.size(); i++) {
@@ -277,7 +315,11 @@ public class Main {
         }
         
         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-        pb.start().waitFor();
+        Process process = pb.start();
+        if (!isBackground) {
+            process.waitFor();
+        }
+        return process;
     }
 
     private static String shellQuote(String value) {

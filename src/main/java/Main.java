@@ -27,7 +27,21 @@ public class Main {
                 continue;
             }
 
+            if (command.equals("type")) {
+                String arg = input.length() > 4 ? input.substring(5).trim() : "";
+                if (isBuiltin(arg)) {
+                    System.out.println(arg + " is a shell builtin");
+                } else {
+                    System.out.println(arg + ": not found");
+                }
+                continue;
+            }
+
             System.out.println(command + ": command not found");
         }
+    }
+
+    private static boolean isBuiltin(String name) {
+        return name.equals("echo") || name.equals("exit") || name.equals("type");
     }
 }

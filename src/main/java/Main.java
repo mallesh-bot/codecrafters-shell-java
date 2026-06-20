@@ -28,12 +28,49 @@ public class Main {
     }
 
     private static List<Job> activeJobs = new ArrayList<>();
-    private static int nextJobId = 1;
+
+    private static String getMarker(Job job) {
+        if (activeJobs.isEmpty()) return " ";
+        if (activeJobs.get(activeJobs.size() - 1) == job) return "+";
+        if (activeJobs.size() > 1 && activeJobs.get(activeJobs.size() - 2) == job) return "-";
+        return " ";
+    }
+
+    private static void reapJobs() {
+        List<Job> doneJobs = new ArrayList<>();
+        for (Job job : activeJobs) {
+            if (!job.process.isAlive()) {
+                doneJobs.add(job);
+            }
+        }
+        
+        if (doneJobs.isEmpty()) return;
+
+        doneJobs.sort((j1, j2) -> Integer.compare(j1.id, j2.id));
+        for (Job job : doneJobs) {
+            String marker = getMarker(job);
+            System.out.println("[" + job.id + "]" + marker + "  Done                    " + job.commandLine);
+        }
+        activeJobs.removeAll(doneJobs);
+    }
+
+    private static int getNextJobId() {
+        int id = 1;
+        while (true) {
+            boolean found = false;
+            for (Job j : activeJobs) {
+                if (j.id == id) { found = true; break; }
+            }
+            if (!found) return id;
+            id++;
+        }
+    }
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
         while (true) {
+            reapJobs();
             System.out.print("$ ");
 
             if (!scanner.hasNextLine()) {
@@ -104,9 +141,12 @@ public class Main {
                 }
 
                 if (command.equals("jobs")) {
-                    for (Job job : activeJobs) {
+                    List<Job> sortedJobs = new ArrayList<>(activeJobs);
+                    sortedJobs.sort((j1, j2) -> Integer.compare(j1.id, j2.id));
+                    for (Job job : sortedJobs) {
                         if (job.process.isAlive()) {
-                            System.out.println("[" + job.id + "]+  Running                 " + job.commandLine);
+                            String marker = getMarker(job);
+                            System.out.println("[" + job.id + "]" + marker + "  Running                 " + job.commandLine);
                         }
                     }
                     continue;
@@ -161,7 +201,7 @@ public class Main {
                 Process process = runExternalProgram(executable, commandTokens, stdoutFile, appendStdout, stderrFile, appendStderr, isBackground);
                 
                 if (isBackground) {
-                    int jobId = nextJobId++;
+                    int jobId = getNextJobId();
                     activeJobs.add(new Job(jobId, process, String.join(" ", commandTokens) + " &"));
                     System.out.println("[" + jobId + "] " + process.pid());
                 }

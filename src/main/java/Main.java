@@ -98,6 +98,110 @@ public class Main {
                 continue;
             }
 
+            List<List<Token>> pipeline = new ArrayList<>();
+            List<Token> currentStage = new ArrayList<>();
+            for (Token t : tokens) {
+                if (!t.quoted && t.value.equals("|")) {
+                    pipeline.add(currentStage);
+                    currentStage = new ArrayList<>();
+                } else {
+                    currentStage.add(t);
+                }
+            }
+            pipeline.add(currentStage);
+
+            if (pipeline.size() > 1) {
+                List<ProcessBuilder> pbs = new ArrayList<>();
+                for (int i = 0; i < pipeline.size(); i++) {
+                    List<Token> stageTokens = pipeline.get(i);
+                    String stageStdoutFile = null;
+                    String stageStderrFile = null;
+                    boolean stageAppendStdout = false;
+                    boolean stageAppendStderr = false;
+                    
+                    List<String> commandTokens = new ArrayList<>();
+                    for (int j = 0; j < stageTokens.size(); j++) {
+                        Token t = stageTokens.get(j);
+                        if (!t.quoted && (t.value.equals(">") || t.value.equals("1>"))) {
+                            if (j + 1 < stageTokens.size()) stageStdoutFile = stageTokens.get(++j).value;
+                        } else if (!t.quoted && (t.value.equals(">>") || t.value.equals("1>>"))) {
+                            if (j + 1 < stageTokens.size()) { stageStdoutFile = stageTokens.get(++j).value; stageAppendStdout = true; }
+                        } else if (!t.quoted && t.value.equals("2>")) {
+                            if (j + 1 < stageTokens.size()) stageStderrFile = stageTokens.get(++j).value;
+                        } else if (!t.quoted && t.value.equals("2>>")) {
+                            if (j + 1 < stageTokens.size()) { stageStderrFile = stageTokens.get(++j).value; stageAppendStderr = true; }
+                        } else {
+                            commandTokens.add(t.value);
+                        }
+                    }
+
+                    if (commandTokens.isEmpty()) continue;
+
+                    String command = commandTokens.get(0);
+                    ProcessBuilder pb;
+                    if (isBuiltin(command)) {
+                        StringBuilder script = new StringBuilder();
+                        for (String ct : commandTokens) {
+                            if (script.length() > 0) script.append(" ");
+                            script.append(shellQuote(ct));
+                        }
+                        pb = new ProcessBuilder("/bin/bash", "-c", script.toString());
+                    } else {
+                        String executable = findInPath(command);
+                        if (executable == null) {
+                            StringBuilder script = new StringBuilder("exec -a ");
+                            script.append(shellQuote(commandTokens.get(0))).append(" ").append(shellQuote(commandTokens.get(0)));
+                            for (int j = 1; j < commandTokens.size(); j++) {
+                                script.append(" ").append(shellQuote(commandTokens.get(j)));
+                            }
+                            pb = new ProcessBuilder("/bin/bash", "-c", script.toString());
+                        } else {
+                            StringBuilder script = new StringBuilder("exec -a ");
+                            script.append(shellQuote(commandTokens.get(0))).append(" ").append(shellQuote(executable));
+                            for (int j = 1; j < commandTokens.size(); j++) {
+                                script.append(" ").append(shellQuote(commandTokens.get(j)));
+                            }
+                            pb = new ProcessBuilder("/bin/bash", "-c", script.toString());
+                        }
+                    }
+                    pb.directory(currentDirectory.toFile());
+                    
+                    if (i == pipeline.size() - 1) {
+                        if (stageStdoutFile != null) {
+                            pb.redirectOutput(stageAppendStdout ? ProcessBuilder.Redirect.appendTo(new java.io.File(stageStdoutFile)) 
+                                                                : ProcessBuilder.Redirect.to(new java.io.File(stageStdoutFile)));
+                        } else {
+                            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        }
+                    }
+                    
+                    if (stageStderrFile != null) {
+                        pb.redirectError(stageAppendStderr ? ProcessBuilder.Redirect.appendTo(new java.io.File(stageStderrFile)) 
+                                                           : ProcessBuilder.Redirect.to(new java.io.File(stageStderrFile)));
+                    } else {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+                    
+                    pbs.add(pb);
+                }
+                
+                List<Process> processes = ProcessBuilder.startPipeline(pbs);
+                Process lastProcess = processes.get(processes.size() - 1);
+                
+                if (isBackground) {
+                    int jobId = getNextJobId();
+                    activeJobs.add(new Job(jobId, lastProcess, input));
+                    System.out.println("[" + jobId + "] " + lastProcess.pid());
+                } else {
+                    for (Process p : processes) {
+                        p.waitFor();
+                    }
+                }
+                continue;
+            }
+
+            tokens = pipeline.get(0);
+
             String stdoutFile = null;
             String stderrFile = null;
             boolean appendStdout = false;
@@ -302,6 +406,13 @@ public class Main {
                     quoted = false;
                 }
                 tokens.add(new Token("&", false));
+            } else if (c == '|' && !inSingleQuote && !inDoubleQuote && !escape) {
+                if (current.length() > 0) {
+                    tokens.add(new Token(current.toString(), quoted));
+                    current.setLength(0);
+                    quoted = false;
+                }
+                tokens.add(new Token("|", false));
             } else if (c == '>' && !inSingleQuote && !inDoubleQuote && !escape) {
                 if (current.length() > 0) {
                     String curStr = current.toString();

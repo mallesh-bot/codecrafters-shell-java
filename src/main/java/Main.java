@@ -79,6 +79,10 @@ public class Main {
                     break;
                 }
 
+                if (command.equals("jobs")) {
+                    continue;
+                }
+
                 if (command.equals("echo")) {
                     if (commandTokens.size() == 1) {
                         System.out.println();
@@ -303,7 +307,7 @@ public class Main {
 
     private static boolean isBuiltin(String name) {
         return name.equals("echo") || name.equals("exit") || name.equals("type")
-                || name.equals("pwd") || name.equals("cd");
+                || name.equals("pwd") || name.equals("cd") || name.equals("jobs");
     }
 
     private static String findInPath(String command) {

@@ -1,10 +1,10 @@
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Scanner;
 
 public class Main {
+    private static Path currentDirectory = Path.of(System.getProperty("user.dir")).toAbsolutePath().normalize();
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
@@ -47,7 +47,18 @@ public class Main {
             }
 
             if (command.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDirectory.toString());
+                continue;
+            }
+
+            if (command.equals("cd")) {
+                String pathArg = input.length() > 2 ? input.substring(3).trim() : "";
+                Path target = resolvePath(pathArg).normalize().toAbsolutePath();
+                if (!Files.isDirectory(target)) {
+                    System.out.println("cd: " + pathArg + ": No such file or directory");
+                    continue;
+                }
+                currentDirectory = target;
                 continue;
             }
 
@@ -63,20 +74,42 @@ public class Main {
 
     private static void runExternalProgram(String executable, String input) throws Exception {
         String[] parts = input.split("\\s+");
-        List<String> cmd = new ArrayList<>();
-        cmd.add(parts[0]);
+        StringBuilder script = new StringBuilder("exec -a ");
+        script.append(parts[0]).append(" ").append(executable);
         for (int i = 1; i < parts.length; i++) {
-            cmd.add(parts[i]);
+            script.append(" ").append(parts[i]);
         }
 
-        ProcessBuilder pb = new ProcessBuilder(cmd);
-        pb.directory(Path.of(executable).getParent().toFile());
+        ProcessBuilder pb = new ProcessBuilder("/bin/bash", "-c", script.toString());
+        pb.directory(currentDirectory.toFile());
         pb.inheritIO();
         pb.start().waitFor();
     }
 
+    private static Path resolvePath(String pathArg) {
+        if (pathArg.equals("~")) {
+            return Path.of(getHome());
+        }
+        if (pathArg.startsWith("~/")) {
+            return Path.of(getHome()).resolve(pathArg.substring(2));
+        }
+        if (pathArg.startsWith("/")) {
+            return Path.of(pathArg);
+        }
+        return currentDirectory.resolve(pathArg);
+    }
+
+    private static String getHome() {
+        String home = System.getenv("HOME");
+        if (home == null) {
+            home = System.getProperty("user.home");
+        }
+        return home;
+    }
+
     private static boolean isBuiltin(String name) {
-        return name.equals("echo") || name.equals("exit") || name.equals("type") || name.equals("pwd");
+        return name.equals("echo") || name.equals("exit") || name.equals("type")
+                || name.equals("pwd") || name.equals("cd");
     }
 
     private static String findInPath(String command) {

@@ -46,6 +46,11 @@ public class Main {
                 continue;
             }
 
+            if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
+                continue;
+            }
+
             String executable = findInPath(command);
             if (executable == null) {
                 System.out.println(command + ": command not found");
@@ -71,7 +76,7 @@ public class Main {
     }
 
     private static boolean isBuiltin(String name) {
-        return name.equals("echo") || name.equals("exit") || name.equals("type");
+        return name.equals("echo") || name.equals("exit") || name.equals("type") || name.equals("pwd");
     }
 
     private static String findInPath(String command) {

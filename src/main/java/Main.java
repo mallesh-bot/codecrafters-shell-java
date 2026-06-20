@@ -104,6 +104,11 @@ public class Main {
                 }
 
                 if (command.equals("jobs")) {
+                    for (Job job : activeJobs) {
+                        if (job.process.isAlive()) {
+                            System.out.println("[" + job.id + "]+  Running                 " + job.commandLine);
+                        }
+                    }
                     continue;
                 }
 
@@ -157,7 +162,7 @@ public class Main {
                 
                 if (isBackground) {
                     int jobId = nextJobId++;
-                    activeJobs.add(new Job(jobId, process, String.join(" ", commandTokens)));
+                    activeJobs.add(new Job(jobId, process, String.join(" ", commandTokens) + " &"));
                     System.out.println("[" + jobId + "] " + process.pid());
                 }
 

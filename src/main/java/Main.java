@@ -1,5 +1,7 @@
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -44,8 +46,28 @@ public class Main {
                 continue;
             }
 
-            System.out.println(command + ": command not found");
+            String executable = findInPath(command);
+            if (executable == null) {
+                System.out.println(command + ": command not found");
+                continue;
+            }
+
+            runExternalProgram(executable, input);
         }
+    }
+
+    private static void runExternalProgram(String executable, String input) throws Exception {
+        String[] parts = input.split("\\s+");
+        List<String> cmd = new ArrayList<>();
+        cmd.add(parts[0]);
+        for (int i = 1; i < parts.length; i++) {
+            cmd.add(parts[i]);
+        }
+
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.directory(Path.of(executable).getParent().toFile());
+        pb.inheritIO();
+        pb.start().waitFor();
     }
 
     private static boolean isBuiltin(String name) {

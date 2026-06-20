@@ -1,3 +1,5 @@
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Scanner;
 
 public class Main {
@@ -32,7 +34,12 @@ public class Main {
                 if (isBuiltin(arg)) {
                     System.out.println(arg + " is a shell builtin");
                 } else {
-                    System.out.println(arg + ": not found");
+                    String path = findInPath(arg);
+                    if (path != null) {
+                        System.out.println(arg + " is " + path);
+                    } else {
+                        System.out.println(arg + ": not found");
+                    }
                 }
                 continue;
             }
@@ -43,5 +50,21 @@ public class Main {
 
     private static boolean isBuiltin(String name) {
         return name.equals("echo") || name.equals("exit") || name.equals("type");
+    }
+
+    private static String findInPath(String command) {
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv == null) {
+            return null;
+        }
+
+        for (String dir : pathEnv.split(":")) {
+            Path candidate = Path.of(dir, command);
+            if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
+                return candidate.toString();
+            }
+        }
+
+        return null;
     }
 }

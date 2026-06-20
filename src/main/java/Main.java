@@ -17,6 +17,11 @@ public class Main {
             }
 
             String command = input.split(" ", 2)[0];
+
+            if (command.equals("exit")) {
+                break;
+            }
+
             System.out.println(command + ": command not found");
         }
     }
